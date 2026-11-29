@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تانک سه‌بعدی - شکار تانک‌ها</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: #0a0f08;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+            height: 100vh;
+            width: 100vw;
+            touch-action: none;
+        }
+        #gameCanvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+
+        /* ===== HUD ===== */
+        .hud {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 10;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .hud-panel {
+            background: rgba(20, 30, 12, 0.85);
+            border: 2px solid #6d7e54;
+            border-radius: 20px;
+            padding: 10px 20px;
+            color: #e6f0d8;
+            font-weight: bold;
+            text-shadow: 1px 1px 0 #000;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.7), inset 0 0 10px rgba(100,140,60,0.2);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .health-bar-3d { display: flex; align-items: center; gap: 8px; }
+        .health-track {
+            width: 150px; height: 18px;
+            background: #3a1010; border-radius: 12px;
+            overflow: hidden; border: 1px solid #cabf9b;
+            box-shadow: inset 0 0 6px black;
+        }
+        .health-fill-3d {
+            display: block; height: 100%; width: 100%;
+            background: linear-gradient(90deg, #57c74b, #b0e05a);
+            border-radius: 12px;
+            transition: width 0.15s ease, background 0.3s;
+        }
+        .score-3d {
+            font-size: 22px; letter-spacing: 2px;
+            color: #f5e9b0; background: #1e2b0e;
+            padding: 6px 22px; border-radius: 30px;
+            border: 1px solid #b6c99b;
+            box-shadow: inset 0 2px 4px #00000099, 0 4px 0 #0a1207;
+            white-space: nowrap;
+        }
+        .restart-btn-3d {
+            background: #5f7843; border: none; color: #f0f7e2;
+            font-weight: bold; font-size: 16px; padding: 10px 24px;
+            border-radius: 40px; letter-spacing: 1px;
+            border-bottom: 5px solid #2f3f1f; cursor: pointer;
+            transition: all 0.06s ease; box-shadow: 0 4px 14px black;
+            text-shadow: 1px 1px 0 #1a2410;
+            pointer-events: auto; white-space: nowrap;
+        }
+        .restart-btn-3d:active { transform: translateY(4px); border-bottom-width: 2px; }
+        .restart-btn-3d:hover { background: #7a9a5a; }
+
+        /* ===== Joystick (شوک) ===== */
+        .joystick-zone {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            width: 180px;
+            height: 180px;
+            z-index: 15;
+            pointer-events: auto;
+            touch-action: none;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(40,55,25,0.55) 0%, rgba(20,30,12,0.85) 70%);
+            border: 2px solid #6d7e54;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.7), inset 0 0 18px rgba(100,140,60,0.25);
+            backdrop-filter: blur(3px);
+        }
+        .joystick-base {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+        }
+        .joystick-knob {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #9bc76b, #4f6b33);
+            border: 3px solid #c8e0a0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.7), inset 0 0 12px rgba(255,255,255,0.25);
+            pointer-events: none;
+            transition: transform 0.06s ease-out;
+        }
+        .joystick-knob.active {
+            background: radial-gradient(circle at 35% 30%, #b8e08a, #6b8f47);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.9), inset 0 0 16px rgba(255,255,255,0.4);
+        }
+
+        /* ===== Fire Button ===== */
+        .fire-btn {
+            position: absolute;
+            bottom: 50px;
+            right: 40px;
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #e74c3c, #8e1e14);
+            border: 3px solid #ff7b6b;
+            color: #fff;
+            font-size: 36px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(200, 40, 20, 0.7), inset 0 0 15px rgba(255,255,255,0.25);
+            z-index: 15;
+            pointer-events: auto;
+            text-shadow: 2px 2px 0 #300;
+            transition: transform 0.06s, box-shadow 0.06s;
+            touch-action: none;
+        }
+        .fire-btn:active,
+        .fire-btn.active {
+            transform: scale(0.9);
+            box-shadow: 0 2px 8px rgba(200, 40, 20, 0.9), inset 0 0 20px rgba(0,0,0,0.4);
+        }
+
+        /* ===== Game Over ===== */
+        .gameover-overlay {
+            position: absolute; inset: 0;
+            display: none; justify-content: center;
+            align-items: center; flex-direction: column;
+            background: rgba(10, 0, 0, 0.55);
+            backdrop-filter: blur(3px);
+            z-index: 20; pointer-events: none;
+        }
+        .gameover-overlay.show { display: flex; }
+        .gameover-box {
+            background: rgba(20, 10, 5, 0.95);
+            border: 3px solid #c0392b;
+            border-radius: 30px; padding: 40px 70px;
+            text-align: center;
+            box-shadow: 0 0 60px rgba(200, 40, 20, 0.6);
+        }
+        .gameover-box h1 {
+            font-size: 64px; color: #e74c3c;
+            text-shadow: 0 0 30px #f00, 2px 2px 0 #300;
+            margin-bottom: 20px;
+        }
+        .gameover-box p { font-size: 26px; color: #f5e9b0; margin-bottom: 10px; }
+        .gameover-box .final-score { font-size: 32px; color: #f1c40f; font-weight: bold; margin-bottom: 30px; }
+        .gameover-box button {
+            background: #5f7843; border: none; color: #f0f7e2;
+            font-weight: bold; font-size: 22px; padding: 14px 44px;
+            border-radius: 50px; cursor: pointer;
+            border-bottom: 6px solid #2f3f1f;
+            box-shadow: 0 6px 20px black;
+            pointer-events: auto; transition: all 0.08s;
+        }
+        .gameover-box button:active { transform: translateY(4px); border-bottom-width: 2px; }
+        .gameover-box button:hover { background: #7a9a5a; }
+
+        /* ===== Responsive ===== */
+        @media (max-width: 700px) {
+            .hud-panel { padding: 6px 12px; font-size: 13px; }
+            .health-track { width: 90px; height: 14px; }
+            .score-3d { font-size: 16px; padding: 4px 14px; }
+            .restart-btn-3d { font-size: 13px; padding: 8px 16px; }
+            .gameover-box h1 { font-size: 40px; }
+            .gameover-box { padding: 24px 32px; }
+            .joystick-zone { width: 140px; height: 140px; bottom: 20px; left: 15px; }
+            .joystick-knob { width: 55px; height: 55px; }
+            .fire-btn { width: 85px; height: 85px; bottom: 30px; right: 20px; font-size: 28px; }
+        }
+        @media (max-width: 450px) {
+            .joystick-zone { width: 120px; height: 120px; bottom: 15px; left: 10px; }
+            .joystick-knob { width: 48px; height: 48px; }
+            .fire-btn { width: 75px; height: 75px; bottom: 20px; right: 15px; font-size: 24px; }
+        }
+    </style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<div class="hud">
+    <div class="hud-panel">
+        <div class="health-bar-3d">
+            <span style="font-size:20px;">❤️</span>
+            <div class="health-track">
+                <span class="health-fill-3d" id="healthDisplay"></span>
+            </div>
+        </div>
+    </div>
+    <div class="hud-panel">
+        <div class="score-3d">🎯 <span id="scoreDisplay">0</span></div>
+        <button class="restart-btn-3d" id="restartButton">شروع دوباره</button>
+    </div>
+</div>
+
+<!-- Joystick (شوک) سمت چپ -->
+<div class="joystick-zone" id="joystickZone">
+    <div class="joystick-base"></div>
+    <div class="joystick-knob" id="joystickKnob"></div>
+</div>
+
+<!-- Fire button -->
+<button class="fire-btn" id="fireButton">🔥</button>
+
+<div class="gameover-overlay" id="gameoverOverlay">
+    <div class="gameover-box">
+        <h1>💀 باختی</h1>
+        <p>امتیاز نهایی:</p>
+        <div class="final-score" id="finalScoreDisplay">0</div>
+        <button id="overlayRestartBtn">شروع دوباره</button>
+    </div>
+</div>
+
+<!-- Three.js CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function() {
+    'use strict';
+
+    // ============================================================
+    //  ابزارهای کمکی
+    // ============================================================
+    const rand = (min, max) => Math.random() * (max - min) + min;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    // ============================================================
+    //  تنظیمات
+    // ============================================================
+    const WORLD_SIZE = 100;
+    const PLAYER_SPEED = 22;
+    const PLAYER_RADIUS = 2.2;
+    const ENEMY_RADIUS = 2.0;
+    const BULLET_SPEED = 60;
+    const ENEMY_BULLET_SPEED = 38;
+    const PLAYER_COOLDOWN = 0.22;
+    const ENEMY_COUNT = 6;
+    const ENEMY_FIRE_MIN = 1.4;
+    const ENEMY_FIRE_MAX = 3.2;
+    const PLAYER_MAX_HEALTH = 100;
+    const ENEMY_DAMAGE = 12;
+    const ENEMY_HP = 2;
+
+    // ============================================================
+    //  وضعیت
+    // ============================================================
+    const state = {
+        player: {
+            pos: new THREE.Vector3(0, 0, 20),
+            health: PLAYER_MAX_HEALTH,
+            cooldown: 0,
+            aimAngle: Math.PI,
+            alive: true,
+        },
+        // ورودی شوک: جهت حرکت نرمال‌شده (-1..1)
+        joystick: { x: 0, y: 0, active: false },
+        keys: { w: false, a: false, s: false, d: false },
+        bullets: [],
+        enemies: [],
+        particles: [],
+        score: 0,
+        gameOver: false,
+        mouseNDC: new THREE.Vector2(0, 0),
+        mouseRaycastPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+        hasMouse: false,
+        time: 0,
+    };
+
+    // ============================================================
+    //  صحنه، دوربین، رندر
+    // ============================================================
+    const canvas = document.getElementById('gameCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0d1508);
+    scene.fog = new THREE.Fog(0x0d1508, 90, 200);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 500);
+    const CAM_OFFSET = new THREE.Vector3(0, 52, 34);
+    camera.position.set(CAM_OFFSET.x, CAM_OFFSET.y, CAM_OFFSET.z);
+    camera.lookAt(0, 0, 0);
+
+    // ============================================================
+    //  نورپردازی
+    // ============================================================
+    const hemiLight = new THREE.HemisphereLight(0xaacc88, 0x223311, 0.8);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffeedd, 1.1);
+    dirLight.position.set(40, 70, 30);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.left = -70;
+    dirLight.shadow.camera.right = 70;
+    dirLight.shadow.camera.top = 70;
+    dirLight.shadow.camera.bottom = -70;
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 200;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0x88aaff, 0.25);
+    fillLight.position.set(-30, 40, -30);
+    scene.add(fillLight);
+
+    // ============================================================
+    //  زمین
+    // ============================================================
+    const groundGeo = new THREE.PlaneGeometry(WORLD_SIZE * 2, WORLD_SIZE * 2, 40, 40);
+    const groundMat = new THREE.MeshStandardMaterial({
+        color: 0x2a3a18, roughness: 0.95, metalness: 0.05,
+    });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const gridHelper = new THREE.GridHelper(WORLD_SIZE * 2, 40, 0x3d5522, 0x2f4019);
+    gridHelper.position.y = 0.02;
+    scene.add(gridHelper);
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x1a2410, roughness: 0.9 });
+    const wallGeoH = new THREE.BoxGeometry(WORLD_SIZE * 2, 4, 1);
+    const wallGeoV = new THREE.BoxGeometry(1, 4, WORLD_SIZE * 2);
+    [
+        { geo: wallGeoH, pos: [0, 2, -WORLD_SIZE] },
+        { geo: wallGeoH, pos: [0, 2, WORLD_SIZE] },
+        { geo: wallGeoV, pos: [-WORLD_SIZE, 2, 0] },
+        { geo: wallGeoV, pos: [WORLD_SIZE, 2, 0] },
+    ].forEach(w => {
+        const m = new THREE.Mesh(w.geo, wallMat);
+        m.position.set(...w.pos);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        scene.add(m);
+    });
+
+    // ============================================================
+    //  مدل تانک
+    // ============================================================
+    function createTankModel(colorBody, colorTurret, colorBarrel) {
+        const group = new THREE.Group();
+        const bodyGeo = new THREE.BoxGeometry(2.6, 1.0, 3.6);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: colorBody, roughness: 0.6, metalness: 0.3 });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.y = 0.5;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+
+        const turretGeo = new THREE.CylinderGeometry(1.4, 1.5, 0.9, 8);
+        const turretMat = new THREE.MeshStandardMaterial({ color: colorTurret, roughness: 0.5, metalness: 0.4 });
+        const turret = new THREE.Mesh(turretGeo, turretMat);
+        turret.position.y = 1.25;
+        turret.castShadow = true;
+        turret.receiveShadow = true;
+        group.add(turret);
+
+        const barrelPivot = new THREE.Group();
+        barrelPivot.position.set(0, 1.25, 0);
+
+        const barrelGeo = new THREE.CylinderGeometry(0.22, 0.28, 3.2, 8);
+        const barrelMat = new THREE.MeshStandardMaterial({ color: colorBarrel, roughness: 0.4, metalness: 0.6 });
+        const barrel = new THREE.Mesh(barrelGeo, barrelMat);
+        barrel.rotation.x = Math.PI / 2;
+        barrel.position.set(0, 0, 1.9);
+        barrel.castShadow = true;
+        barrelPivot.add(barrel);
+
+        const tipGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.3, 8);
+        const tipMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.3, metalness: 0.8 });
+        const tip = new THREE.Mesh(tipGeo, tipMat);
+        tip.rotation.x = Math.PI / 2;
+        tip.position.set(0, 0, 3.5);
+        barrelPivot.add(tip);
+
+        group.add(barrelPivot);
+        group.userData.barrelPivot = barrelPivot;
+
+        const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12);
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+        [
+            [-1.35, 0.35, 1.1], [1.35, 0.35, 1.1],
+            [-1.35, 0.35, -1.1], [1.35, 0.35, -1.1],
+        ].forEach(p => {
+            const w = new THREE.Mesh(wheelGeo, wheelMat);
+            w.rotation.z = Math.PI / 2;
+            w.position.set(...p);
+            w.castShadow = true;
+            group.add(w);
+        });
+        return group;
+    }
+
+    // ============================================================
+    //  بازیکن
+    // ============================================================
+    const playerMesh = createTankModel(0x3b6b2b, 0x5f9e47, 0x2c3e1a);
+    playerMesh.position.copy(state.player.pos);
+    scene.add(playerMesh);
+
+    const playerRingGeo = new THREE.TorusGeometry(PLAYER_RADIUS + 0.6, 0.08, 8, 32);
+    const playerRingMat = new THREE.MeshBasicMaterial({ color: 0x88ff44, transparent: true, opacity: 0.35 });
+    const playerRing = new THREE.Mesh(playerRingGeo, playerRingMat);
+    playerRing.rotation.x = -Math.PI / 2;
+    playerRing.position.y = 0.05;
+    scene.add(playerRing);
+
+    const aimLineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 1),
+    ]);
+    const aimLineMat = new THREE.LineDashedMaterial({
+        color: 0xffdd44, dashSize: 1.5, gapSize: 1.0,
+        transparent: true, opacity: 0.5,
+    });
+    const aimLine = new THREE.Line(aimLineGeo, aimLineMat);
+    scene.add(aimLine);
+
+    // ============================================================
+    //  دشمنان
+    // ============================================================
+    function spawnEnemy() {
+        let x, z, safe = false, tries = 0;
+        while (!safe && tries < 200) {
+            x = rand(-WORLD_SIZE + 8, WORLD_SIZE - 8);
+            z = rand(-WORLD_SIZE + 8, WORLD_SIZE - 8);
+            const d = Math.hypot(x - state.player.pos.x, z - state.player.pos.z);
+            if (d > 25) safe = true;
+            if (safe) {
+                for (const e of state.enemies) {
+                    if (!e.alive) continue;
+                    if (Math.hypot(x - e.pos.x, z - e.pos.z) < 8) { safe = false; break; }
+                }
+            }
+            tries++;
+        }
+        if (!safe) { x = rand(-60, 60); z = rand(-60, -20); }
+
+        const mesh = createTankModel(0x6a4e2b, 0x7d613a, 0x3a2c1a);
+        mesh.position.set(x, 0, z);
+        scene.add(mesh);
+
+        const hpBarGeo = new THREE.PlaneGeometry(2.4, 0.28);
+        const hpBarBgMat = new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.DoubleSide });
+        const hpBarBg = new THREE.Mesh(hpBarGeo, hpBarBgMat);
+        hpBarBg.position.y = 3.2;
+        mesh.add(hpBarBg);
+
+        const hpBarFillGeo = new THREE.PlaneGeometry(2.3, 0.2);
+        const hpBarFillMat = new THREE.MeshBasicMaterial({ color: 0x27ae60, side: THREE.DoubleSide });
+        const hpBarFill = new THREE.Mesh(hpBarFillGeo, hpBarFillMat);
+        hpBarFill.position.set(0, 3.2, 0.01);
+        mesh.add(hpBarFill);
+
+        state.enemies.push({
+            mesh,
+            pos: new THREE.Vector3(x, 0, z),
+            hp: ENEMY_HP, maxHp: ENEMY_HP,
+            fireTimer: rand(ENEMY_FIRE_MIN, ENEMY_FIRE_MAX),
+            moveDir: rand(0, Math.PI * 2),
+            moveTimer: rand(1, 3),
+            alive: true,
+            hpBarFill, hpBarBg,
+        });
+    }
+
+    function removeEnemy(enemy) {
+        enemy.alive = false;
+        scene.remove(enemy.mesh);
+        enemy.mesh.traverse(obj => {
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+                if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+                else obj.material.dispose();
+            }
+        });
+    }
+
+    // ============================================================
+    //  گلوله‌ها
+    // ============================================================
+    const bulletGeo = new THREE.SphereGeometry(0.4, 10, 10);
+    const bulletMatPlayer = new THREE.MeshStandardMaterial({
+        color: 0xffdd44, emissive: 0xffaa00, emissiveIntensity: 1.5,
+    });
+    const bulletMatEnemy = new THREE.MeshStandardMaterial({
+        color: 0xff4422, emissive: 0xff2200, emissiveIntensity: 1.5,
+    });
+
+    function spawnBullet(origin, direction, owner) {
+        const mat = owner === 'player' ? bulletMatPlayer : bulletMatEnemy;
+        const mesh = new THREE.Mesh(bulletGeo, mat.clone());
+        mesh.position.copy(origin);
+        mesh.castShadow = false;
+        scene.add(mesh);
+        const light = new THREE.PointLight(owner === 'player' ? 0xffaa00 : 0xff3300, 0.8, 8);
+        mesh.add(light);
+        const speed = owner === 'player' ? BULLET_SPEED : ENEMY_BULLET_SPEED;
+        state.bullets.push({
+            mesh,
+            vel: direction.clone().normalize().multiplyScalar(speed),
+            life: 2.5, owner,
+        });
+    }
+
+    function removeBullet(bullet) {
+        scene.remove(bullet.mesh);
+        bullet.mesh.traverse(o => {
+            if (o.geometry) o.geometry.dispose();
+            if (o.material) o.material.dispose();
+        });
+    }
+
+    // ============================================================
+    //  ذرات
+    // ============================================================
+    const particleGeo = new THREE.SphereGeometry(0.25, 6, 6);
+
+    function createExplosion(pos, color = 0xffaa00, count = 18, power = 1) {
+        for (let i = 0; i < count; i++) {
+            const mat = new THREE.MeshBasicMaterial({
+                color: new THREE.Color(color).offsetHSL(rand(-0.05, 0.05), 0, rand(-0.1, 0.2)),
+                transparent: true, opacity: 1,
+            });
+            const mesh = new THREE.Mesh(particleGeo, mat);
+            mesh.position.copy(pos);
+            mesh.position.x += rand(-0.5, 0.5);
+            mesh.position.y += rand(-0.2, 0.5);
+            mesh.position.z += rand(-0.5, 0.5);
+            scene.add(mesh);
+            const dir = new THREE.Vector3(rand(-1, 1), rand(0.2, 1.2), rand(-1, 1)).normalize();
+            state.particles.push({
+                mesh,
+                vel: dir.multiplyScalar(rand(3, 12) * power),
+                life: 1.0, decay: rand(0.8, 1.6),
+            });
+        }
+    }
+
+    // ============================================================
+    //  ورودی‌ها - کیبورد
+    // ============================================================
+    function onKeyDown(e) {
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp')    { state.keys.w = true; e.preventDefault(); }
+        if (k === 's' || e.key === 'ArrowDown')  { state.keys.s = true; e.preventDefault(); }
+        if (k === 'a' || e.key === 'ArrowLeft')  { state.keys.a = true; e.preventDefault(); }
+        if (k === 'd' || e.key === 'ArrowRight') { state.keys.d = true; e.preventDefault(); }
+        if (e.code === 'Space' || k === ' ')     { e.preventDefault(); tryShoot(); }
+    }
+    function onKeyUp(e) {
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp')    state.keys.w = false;
+        if (k === 's' || e.key === 'ArrowDown')  state.keys.s = false;
+        if (k === 'a' || e.key === 'ArrowLeft')  state.keys.a = false;
+        if (k === 'd' || e.key === 'ArrowRight') state.keys.d = false;
+    }
+
+    // نشانه‌گیری با موس
+    function onMouseMove(e) {
+        const rect = canvas.getBoundingClientRect();
+        state.mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        state.mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        state.hasMouse = true;
+    }
+    function onMouseDown(e) {
+        if (e.button === 0) tryShoot();
+    }
+
+    // ============================================================
+    //  جوی‌استیک (شوک) لمسی
+    // ============================================================
+    function setupJoystick() {
+        const zone = document.getElementById('joystickZone');
+        const knob = document.getElementById('joystickKnob');
+        let pointerId = null;
+        let centerX = 0, centerY = 0;
+        let maxRadius = 0;
+
+        function getCenter() {
+            const rect = zone.getBoundingClientRect();
+            centerX = rect.left + rect.width / 2;
+            centerY = rect.top + rect.height / 2;
+            maxRadius = rect.width / 2 - 8; // کمی کوچک‌تر از شعاع
+        }
+
+        function updateJoystick(clientX, clientY) {
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxRadius) {
+                dx = (dx / dist) * maxRadius;
+                dy = (dy / dist) * maxRadius;
+            }
+            // حرکت نرمال‌شده (-1..1)
+            state.joystick.x = dx / maxRadius;
+            state.joystick.y = dy / maxRadius;
+            state.joystick.active = true;
+
+            // موقعیت دسته
+            knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        }
+
+        function resetJoystick() {
+            state.joystick.x = 0;
+            state.joystick.y = 0;
+            state.joystick.active = false;
+            knob.style.transform = 'translate(-50%, -50%)';
+            knob.classList.remove('active');
+            pointerId = null;
+        }
+
+        // ===== لمس =====
+        zone.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (pointerId !== null) return;
+            const t = e.changedTouches[0];
+            pointerId = t.identifier;
+            getCenter();
+            knob.classList.add('active');
+            updateJoystick(t.clientX, t.clientY);
+        }, { passive: false });
+
+        zone.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (pointerId === null) return;
+            for (const t of e.changedTouches) {
+                if (t.identifier === pointerId) {
+                    updateJoystick(t.clientX, t.clientY);
+                    break;
+                }
+            }
+        }, { passive: false });
+
+        zone.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            for (const t of e.changedTouches) {
+                if (t.identifier === pointerId) { resetJoystick(); break; }
+            }
+        }, { passive: false });
+
+        zone.addEventListener('touchcancel', (e) => {
+            e.preventDefault();
+            resetJoystick();
+        }, { passive: false });
+
+        // ===== موس (برای دسکتاپ) =====
+        zone.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            pointerId = 'mouse';
+            getCenter();
+            knob.classList.add('active');
+            updateJoystick(e.clientX, e.clientY);
+
+            function onMove(ev) {
+                updateJoystick(ev.clientX, ev.clientY);
+            }
+            function onUp() {
+                window.removeEventListener('mousemove', onMove);
+                window.removeEventListener('mouseup', onUp);
+                resetJoystick();
+            }
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+        });
+
+        zone.addEventListener('contextmenu', e => e.preventDefault());
+
+        // در صورت تغییر اندازه صفحه، مرکز مجدداً محاسبه می‌شود
+        window.addEventListener('resize', () => {
+            if (state.joystick.active) getCenter();
+        });
+    }
+
+    // ============================================================
+    //  دکمه شلیک
+    // ============================================================
+    function setupFireButton() {
+        const fireBtn = document.getElementById('fireButton');
+
+        function fire(e) {
+            if (e) e.preventDefault();
+            fireBtn.classList.add('active');
+            tryShoot();
+        }
+        function release(e) {
+            if (e) e.preventDefault();
+            fireBtn.classList.remove('active');
+        }
+
+        fireBtn.addEventListener('touchstart', fire, { passive: false });
+        fireBtn.addEventListener('touchend', release, { passive: false });
+        fireBtn.addEventListener('touchcancel', release, { passive: false });
+
+        fireBtn.addEventListener('mousedown', fire);
+        fireBtn.addEventListener('mouseup', release);
+        fireBtn.addEventListener('mouseleave', release);
+        fireBtn.addEventListener('contextmenu', e => e.preventDefault());
+    }
+
+    // ============================================================
+    //  شلیک
+    // ============================================================
+    function tryShoot() {
+        if (state.gameOver || !state.player.alive) return;
+        if (state.player.cooldown > 0) return;
+
+        const angle = state.player.aimAngle;
+        const dir = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
+        const origin = new THREE.Vector3(
+            state.player.pos.x + dir.x * (PLAYER_RADIUS + 1.2),
+            1.4,
+            state.player.pos.z + dir.z * (PLAYER_RADIUS + 1.2)
+        );
+        spawnBullet(origin, dir, 'player');
+        state.player.cooldown = PLAYER_COOLDOWN;
+        createExplosion(origin, 0xffdd44, 4, 0.35);
+    }
+
+    // ============================================================
+    //  به‌روزرسانی
+    // ============================================================
+    function update(dt) {
+        if (state.gameOver) {
+            updateParticles(dt);
+            updateCamera(dt);
+            return;
+        }
+
+        // 1) حرکت بازیکن: شوک + کیبورد
+        let dx = 0, dz = 0;
+
+        // شوک
+        if (state.joystick.active) {
+            // joystick.y مثبت = پایین (به سمت z مثبت)
+            dx = state.joystick.x;
+            dz = state.joystick.y;
+        }
+
+        // کیبورد (اضافه می‌شود)
+        if (state.keys.w) dz -= 1;
+        if (state.keys.s) dz += 1;
+        if (state.keys.a) dx -= 1;
+        if (state.keys.d) dx += 1;
+
+        // نرمال‌سازی اگر از 1 بیشتر شد
+        const mag = Math.hypot(dx, dz);
+        if (mag > 1) {
+            dx /= mag;
+            dz /= mag;
+        }
+
+        if (dx !== 0 || dz !== 0) {
+            const len = Math.hypot(dx, dz) || 1;
+            const nx = dx / len;
+            const nz = dz / len;
+            // شدت حرکت = طول بردار (0..1)
+            const intensity = Math.min(1, Math.hypot(dx, dz));
+            state.player.pos.x += nx * PLAYER_SPEED * intensity * dt;
+            state.player.pos.z += nz * PLAYER_SPEED * intensity * dt;
+
+            if (!state.hasMouse) {
+                state.player.aimAngle = Math.atan2(nx, nz);
+            }
+        }
+
+        const margin = PLAYER_RADIUS + 1;
+        state.player.pos.x = clamp(state.player.pos.x, -WORLD_SIZE + margin, WORLD_SIZE - margin);
+        state.player.pos.z = clamp(state.player.pos.z, -WORLD_SIZE + margin, WORLD_SIZE - margin);
+
+        // 2) نشانه‌گیری با موس
+        if (state.hasMouse) {
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(state.mouseNDC, camera);
+            const target = new THREE.Vector3();
+            if (raycaster.ray.intersectPlane(state.mouseRaycastPlane, target)) {
+                const adx = target.x - state.player.pos.x;
+                const adz = target.z - state.player.pos.z;
+                if (Math.hypot(adx, adz) > 0.5) {
+                    state.player.aimAngle = Math.atan2(adx, adz);
+                }
+            }
+        }
+
+        // 3) کول‌داون
+        if (state.player.cooldown > 0) {
+            state.player.cooldown -= dt;
+            if (state.player.cooldown < 0) state.player.cooldown = 0;
+        }
+
+        // 4) مش بازیکن
+        playerMesh.position.copy(state.player.pos);
+        playerMesh.rotation.y = state.player.aimAngle;
+        playerMesh.userData.barrelPivot.rotation.y = 0;
+        playerRing.position.x = state.player.pos.x;
+        playerRing.position.z = state.player.pos.z;
+
+        // 5) خط نشانه‌گیری
+        const aimDir = new THREE.Vector3(
+            Math.sin(state.player.aimAngle), 0.05, Math.cos(state.player.aimAngle)
+        );
+        const start = new THREE.Vector3(
+            state.player.pos.x + aimDir.x * (PLAYER_RADIUS + 1), 1.4,
+            state.player.pos.z + aimDir.z * (PLAYER_RADIUS + 1)
+        );
+        const end = new THREE.Vector3(
+            state.player.pos.x + aimDir.x * 60, 0.1,
+            state.player.pos.z + aimDir.z * 60
+        );
+        aimLine.geometry.dispose();
+        aimLine.geometry = new THREE.BufferGeometry().setFromPoints([start, end]);
+        aimLine.computeLineDistances();
+
+        // 6) گلوله‌ها
+        for (let i = state.bullets.length - 1; i >= 0; i--) {
+            const b = state.bullets[i];
+            b.mesh.position.addScaledVector(b.vel, dt);
+            b.life -= dt;
+
+            let dead = b.life <= 0;
+            let hitSomething = false;
+
+            if (!dead) {
+                if (b.owner === 'player') {
+                    for (const enemy of state.enemies) {
+                        if (!enemy.alive) continue;
+                        const d = b.mesh.position.distanceTo(enemy.pos.clone().setY(1.2));
+                        if (d < ENEMY_RADIUS + 0.5) {
+                            enemy.hp -= 1;
+                            createExplosion(b.mesh.position, 0xffcc00, 8, 0.6);
+                            hitSomething = true;
+                            if (enemy.hp <= 0) {
+                                createExplosion(enemy.pos.clone().setY(1), 0xff6600, 28, 1.2);
+                                removeEnemy(enemy);
+                                state.score += 10;
+                                updateHUD();
+                                while (state.enemies.filter(e => e.alive).length < ENEMY_COUNT) {
+                                    spawnEnemy();
+                                }
+                            } else {
+                                if (enemy.hpBarFill) {
+                                    const p = enemy.hp / enemy.maxHp;
+                                    enemy.hpBarFill.scale.x = Math.max(0.001, p);
+                                    enemy.hpBarFill.position.x = -(1 - p) * 1.15;
+                                    enemy.hpBarFill.material.color.setHex(p > 0.5 ? 0x27ae60 : 0xe67e22);
+                                }
+                            }
+                            break;
+                        }
+                    }
+                } else if (b.owner === 'enemy') {
+                    const d = b.mesh.position.distanceTo(
+                        new THREE.Vector3(state.player.pos.x, 1.4, state.player.pos.z)
+                    );
+                    if (d < PLAYER_RADIUS + 0.6) {
+                        state.player.health -= ENEMY_DAMAGE;
+                        createExplosion(b.mesh.position, 0xff3300, 14, 0.9);
+                        hitSomething = true;
+                        updateHUD();
+                        if (state.player.health <= 0) {
+                            state.player.health = 0;
+                            state.player.alive = false;
+                            triggerGameOver();
+                        }
+                    }
+                }
+            }
+
+            if (!dead && (Math.abs(b.mesh.position.x) > WORLD_SIZE ||
+                          Math.abs(b.mesh.position.z) > WORLD_SIZE)) {
+                dead = true;
+            }
+
+            if (dead || hitSomething) {
+                removeBullet(b);
+                state.bullets.splice(i, 1);
+            }
+        }
+
+        // 7) دشمنان
+        for (const enemy of state.enemies) {
+            if (!enemy.alive) continue;
+            enemy.moveTimer -= dt;
+            if (enemy.moveTimer <= 0) {
+                enemy.moveDir = rand(0, Math.PI * 2);
+                enemy.moveTimer = rand(0.8, 2.5);
+            }
+            const spd = 3.5;
+            enemy.pos.x += Math.cos(enemy.moveDir) * spd * dt;
+            enemy.pos.z += Math.sin(enemy.moveDir) * spd * dt;
+
+            const m = ENEMY_RADIUS + 1;
+            if (enemy.pos.x < -WORLD_SIZE + m) { enemy.pos.x = -WORLD_SIZE + m; enemy.moveDir = Math.PI - enemy.moveDir; }
+            if (enemy.pos.x >  WORLD_SIZE - m) { enemy.pos.x =  WORLD_SIZE - m; enemy.moveDir = Math.PI - enemy.moveDir; }
+            if (enemy.pos.z < -WORLD_SIZE + m) { enemy.pos.z = -WORLD_SIZE + m; enemy.moveDir = -enemy.moveDir; }
+            if (enemy.pos.z >  WORLD_SIZE - m) { enemy.pos.z =  WORLD_SIZE - m; enemy.moveDir = -enemy.moveDir; }
+
+            const toPlayer = new THREE.Vector3(
+                state.player.pos.x - enemy.pos.x, 0, state.player.pos.z - enemy.pos.z
+            );
+            const targetAngle = Math.atan2(toPlayer.x, toPlayer.z);
+            let diff = targetAngle - enemy.mesh.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            enemy.mesh.rotation.y += diff * Math.min(1, dt * 4);
+            enemy.mesh.position.copy(enemy.pos);
+
+            enemy.fireTimer -= dt;
+            if (enemy.fireTimer <= 0) {
+                const dir = toPlayer.clone().normalize();
+                const origin = enemy.pos.clone().setY(1.4)
+                    .addScaledVector(dir, ENEMY_RADIUS + 1.2);
+                dir.x += rand(-0.08, 0.08);
+                dir.z += rand(-0.08, 0.08);
+                spawnBullet(origin, dir, 'enemy');
+                enemy.fireTimer = rand(ENEMY_FIRE_MIN, ENEMY_FIRE_MAX);
+            }
+        }
+
+        updateParticles(dt);
+        updateCamera(dt);
+        state.time += dt;
+    }
+
+    function updateParticles(dt) {
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+            const p = state.particles[i];
+            p.mesh.position.addScaledVector(p.vel, dt);
+            p.vel.y -= 25 * dt;
+            p.vel.multiplyScalar(0.985);
+            p.life -= p.decay * dt;
+            p.mesh.material.opacity = Math.max(0, p.life);
+            p.mesh.scale.setScalar(Math.max(0.05, p.life * 1.2));
+            if (p.life <= 0) {
+                scene.remove(p.mesh);
+                p.mesh.geometry.dispose();
+                p.mesh.material.dispose();
+                state.particles.splice(i, 1);
+            }
+        }
+    }
+
+    const camTarget = new THREE.Vector3();
+    const camPos = new THREE.Vector3();
+
+    function updateCamera(dt) {
+        camTarget.set(state.player.pos.x, 0, state.player.pos.z);
+        camPos.set(
+            state.player.pos.x + CAM_OFFSET.x,
+            CAM_OFFSET.y,
+            state.player.pos.z + CAM_OFFSET.z
+        );
+        camera.position.lerp(camPos, Math.min(1, dt * 5));
+        const lookAt = camTarget.clone();
+        lookAt.y = 0;
+        if (!updateCamera._lookAt) updateCamera._lookAt = lookAt.clone();
+        updateCamera._lookAt.lerp(lookAt, Math.min(1, dt * 6));
+        camera.lookAt(updateCamera._lookAt);
+    }
+
+    // ============================================================
+    //  HUD و پایان بازی
+    // ============================================================
+    const healthDisplay = document.getElementById('healthDisplay');
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const gameoverOverlay = document.getElementById('gameoverOverlay');
+    const finalScoreDisplay = document.getElementById('finalScoreDisplay');
+
+    function updateHUD() {
+        const hp = Math.max(0, state.player.health);
+        const pct = (hp / PLAYER_MAX_HEALTH) * 100;
+        healthDisplay.style.width = pct + '%';
+        if (pct > 60) healthDisplay.style.background = 'linear-gradient(90deg, #57c74b, #b0e05a)';
+        else if (pct > 30) healthDisplay.style.background = 'linear-gradient(90deg, #e0b03a, #f5e042)';
+        else healthDisplay.style.background = 'linear-gradient(90deg, #c0392b, #e67e22)';
+        scoreDisplay.textContent = state.score;
+    }
+
+    function triggerGameOver() {
+        state.gameOver = true;
+        createExplosion(
+            new THREE.Vector3(state.player.pos.x, 1.5, state.player.pos.z),
+            0xff2200, 60, 2
+        );
+        playerMesh.visible = false;
+        playerRing.visible = false;
+        aimLine.visible = false;
+        finalScoreDisplay.textContent = state.score;
+        setTimeout(() => {
+            gameoverOverlay.classList.add('show');
+        }, 400);
+    }
+
+    // ============================================================
+    //  ری‌ست
+    // ============================================================
+    function resetGame() {
+        for (const e of state.enemies) {
+            if (e.alive) removeEnemy(e);
+        }
+        state.enemies = [];
+
+        for (const b of state.bullets) removeBullet(b);
+        state.bullets = [];
+
+        for (const p of state.particles) {
+            scene.remove(p.mesh);
+            p.mesh.geometry.dispose();
+            p.mesh.material.dispose();
+        }
+        state.particles = [];
+
+        state.player.pos.set(0, 0, 20);
+        state.player.health = PLAYER_MAX_HEALTH;
+        state.player.alive = true;
+        state.player.cooldown = 0;
+        state.player.aimAngle = Math.PI;
+
+        playerMesh.visible = true;
+        playerMesh.position.copy(state.player.pos);
+        playerMesh.rotation.y = Math.PI;
+        playerRing.visible = true;
+        aimLine.visible = true;
+
+        camera.position.set(CAM_OFFSET.x, CAM_OFFSET.y, 20 + CAM_OFFSET.z);
+        updateCamera._lookAt = new THREE.Vector3(0, 0, 20);
+        camera.lookAt(updateCamera._lookAt);
+
+        state.score = 0;
+        state.gameOver = false;
+        state.keys = { w: false, a: false, s: false, d: false };
+        state.joystick = { x: 0, y: 0, active: false };
+
+        // ریست ظاهر شوک
+        const knob = document.getElementById('joystickKnob');
+        if (knob) {
+            knob.style.transform = 'translate(-50%, -50%)';
+            knob.classList.remove('active');
+        }
+
+        updateHUD();
+        gameoverOverlay.classList.remove('show');
+
+        for (let i = 0; i < ENEMY_COUNT; i++) spawnEnemy();
+    }
+
+    // ============================================================
+    //  حلقه اصلی
+    // ============================================================
+    let lastTime = performance.now();
+
+    function animate(now) {
+        requestAnimationFrame(animate);
+        let dt = (now - lastTime) / 1000;
+        lastTime = now;
+        if (dt > 0.1) dt = 0.1;
+        update(dt);
+        renderer.render(scene, camera);
+    }
+
+    // ============================================================
+    //  راه‌اندازی
+    // ============================================================
+    function init() {
+        resetGame();
+
+        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener('keyup', onKeyUp);
+        canvas.addEventListener('mousemove', onMouseMove);
+        canvas.addEventListener('mousedown', onMouseDown);
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        document.getElementById('restartButton').addEventListener('click', resetGame);
+        document.getElementById('overlayRestartBtn').addEventListener('click', resetGame);
+
+        setupJoystick();
+        setupFireButton();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        requestAnimationFrame(animate);
+    }
+
+    init();
+
+})();
+</script>
+</body>
+</html>
