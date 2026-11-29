@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>بازی تتریس</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: radial-gradient(circle at 50% 0%, #1a1a2e 0%, #0a0a12 100%);
+    overflow: hidden;
+    touch-action: none;
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    color: #fff;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #game {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    gap: 10px;
+    padding: 10px;
+  }
+  #topBar {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 430px;
+    gap: 8px;
+  }
+  .stat {
+    flex: 1;
+    background: rgba(30, 30, 50, 0.8);
+    border: 1px solid #2a2a45;
+    padding: 6px 10px;
+    border-radius: 10px;
+    text-align: center;
+    font-size: 12px;
+    color: #8888aa;
+    backdrop-filter: blur(4px);
+  }
+  .stat span {
+    display: block;
+    font-size: 17px;
+    font-weight: bold;
+    color: #ffd166;
+    margin-top: 2px;
+  }
+  #playArea {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  #boardWrap {
+    position: relative;
+    border: 2px solid #3a3a5c;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #0e0e18;
+    box-shadow: 0 0 40px rgba(80, 80, 180, 0.35), inset 0 0 20px rgba(0,0,0,0.5);
+  }
+  #board { display: block; }
+  #sidePanel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 95px;
+  }
+  .panel {
+    background: rgba(30, 30, 50, 0.8);
+    border: 1px solid #2a2a45;
+    border-radius: 10px;
+    padding: 8px;
+    text-align: center;
+    backdrop-filter: blur(4px);
+  }
+  .panel .label {
+    font-size: 11px;
+    color: #8888aa;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+  #nextCanvas { display: block; margin: 0 auto; background: #0e0e18; border-radius: 6px; }
+  #controls {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    width: 100%;
+    max-width: 430px;
+    margin-top: 4px;
+  }
+  #controls button {
+    background: linear-gradient(180deg, #2e2e4a 0%, #1e1e32 100%);
+    color: #fff;
+    border: 1px solid #3a3a5c;
+    border-radius: 12px;
+    padding: 14px 0;
+    font-size: 20px;
+    font-family: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.05s, background 0.1s;
+    box-shadow: 0 2px 0 rgba(0,0,0,0.3);
+  }
+  #controls button:active {
+    background: #4a4a75;
+    transform: translateY(1px);
+    box-shadow: none;
+  }
+  #controls .wide { grid-column: span 2; font-size: 15px; }
+  #overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.85);
+    z-index: 10;
+    padding: 20px;
+    text-align: center;
+    backdrop-filter: blur(6px);
+  }
+  #overlay h1 {
+    font-size: 2.2rem;
+    margin-bottom: 12px;
+    color: #ffd166;
+    text-shadow: 0 0 20px rgba(255, 209, 102, 0.5);
+  }
+  #overlay p {
+    font-size: 0.9rem;
+    line-height: 1.9;
+    color: #bbb;
+    margin-bottom: 20px;
+    max-width: 340px;
+  }
+  #overlay button {
+    padding: 14px 44px;
+    font-size: 1.1rem;
+    border: none;
+    border-radius: 30px;
+    background: linear-gradient(135deg, #e94560 0%, #c81d3e 100%);
+    color: #fff;
+    cursor: pointer;
+    font-family: inherit;
+    box-shadow: 0 4px 20px rgba(233, 69, 96, 0.4);
+    transition: transform 0.1s;
+  }
+  #overlay button:active { transform: scale(0.96); }
+  .hidden { display: none !important; }
+  @media (max-width: 380px) {
+    #controls button { padding: 11px 0; font-size: 17px; }
+    #controls .wide { font-size: 13px; }
+    .stat span { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="game">
+  <div id="topBar">
+    <div class="stat">امتیاز<span id="scoreVal">0</span></div>
+    <div class="stat">خطوط<span id="linesVal">0</span></div>
+    <div class="stat">سطح<span id="levelVal">1</span></div>
+  </div>
+
+  <div id="playArea">
+    <div id="boardWrap">
+      <canvas id="board"></canvas>
+    </div>
+    <div id="sidePanel">
+      <div class="panel">
+        <div class="label">بعدی</div>
+        <canvas id="nextCanvas" width="80" height="80"></canvas>
+      </div>
+      <div class="panel">
+        <div class="label">رکورد</div>
+        <div id="bestVal" style="font-size:16px; font-weight:bold; color:#ffd166;">0</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button id="btnLeft" aria-label="چپ">◀</button>
+    <button id="btnRotate" aria-label="چرخش">⟳</button>
+    <button id="btnRight" aria-label="راست">▶</button>
+    <button id="btnDown" aria-label="پایین">▼</button>
+    <button id="btnDrop" class="wide">⤓ رها کردن</button>
+    <button id="btnPause" class="wide">⏸ توقف</button>
+    <button id="btnRestart" class="wide" style="grid-column: span 4; background: linear-gradient(180deg,#5a2a3a 0%,#3a1a28 100%);">↻ شروع دوباره</button>
+  </div>
+</div>
+
+<div id="overlay">
+  <h1>🧱 تتریس</h1>
+  <p>
+    دسکتاپ: ← → حرکت | ↑ چرخش | ↓ سقوط | Space رها کردن | P توقف<br>
+    موبایل: از دکمه‌های زیر صفحه استفاده کنید
+  </p>
+  <button id="startBtn">شروع بازی</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ==================== تنظیمات ====================
+  const COLS = 10;
+  const ROWS = 20;
+  let CELL = 28;
+
+  const canvas = document.getElementById("board");
+  const ctx = canvas.getContext("2d");
+  const nextCanvas = document.getElementById("nextCanvas");
+  const nextCtx = nextCanvas.getContext("2d");
+  const overlay = document.getElementById("overlay");
+  const startBtn = document.getElementById("startBtn");
+  const scoreEl = document.getElementById("scoreVal");
+  const linesEl = document.getElementById("linesVal");
+  const levelEl = document.getElementById("levelVal");
+  const bestEl = document.getElementById("bestVal");
+  const btnPause = document.getElementById("btnPause");
+
+  // ==================== قطعات استاندارد ====================
+  const SHAPES = {
+    I: { color: "#00f0f0", cells: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]] },
+    O: { color: "#f0f000", cells: [[1,1],[1,1]] },
+    T: { color: "#a000f0", cells: [[0,1,0],[1,1,1],[0,0,0]] },
+    S: { color: "#00f000", cells: [[0,1,1],[1,1,0],[0,0,0]] },
+    Z: { color: "#f00000", cells: [[1,1,0],[0,1,1],[0,0,0]] },
+    J: { color: "#0000f0", cells: [[1,0,0],[1,1,1],[0,0,0]] },
+    L: { color: "#f0a000", cells: [[0,0,1],[1,1,1],[0,0,0]] }
+  };
+  const KEYS = Object.keys(SHAPES);
+
+  // ==================== وضعیت بازی ====================
+  let board = [];
+  let current = null;
+  let nextType = null;
+  let score = 0;
+  let level = 1;
+  let lines = 0;
+  let best = Number(localStorage.getItem("tetrisBest") || 0);
+  let dropInterval = 800;
+  let dropTimer = 0;
+  let lastTime = 0;
+  let running = false;
+  let paused = false;
+  let gameOver = false;
+
+  bestEl.textContent = best;
+
+  // ==================== توابع کمکی ====================
+  function initBoard() {
+    board = [];
+    for (let r = 0; r < ROWS; r++) {
+      board.push(new Array(COLS).fill(null));
+    }
+  }
+
+  function randomType() {
+    return KEYS[Math.floor(Math.random() * KEYS.length)];
+  }
+
+  function createPiece(type) {
+    const shape = SHAPES[type];
+    return {
+      type,
+      cells: shape.cells.map(row => row.slice()),
+      x: Math.floor((COLS - shape.cells[0].length) / 2),
+      y: 0,
+      color: shape.color
+    };
+  }
+
+  function collides(cells, px, py) {
+    for (let r = 0; r < cells.length; r++) {
+      for (let c = 0; c < cells[r].length; c++) {
+        if (!cells[r][c]) continue;
+        const x = px + c;
+        const y = py + r;
+        if (x < 0 || x >= COLS || y >= ROWS) return true;
+        if (y >= 0 && board[y][x]) return true;
+      }
+    }
+    return false;
+  }
+
+  // ==================== چرخش با Wall Kick ====================
+  function rotate() {
+    if (!current || !running || paused || gameOver) return;
+
+    const cells = current.cells;
+    const n = cells.length;
+    const rotated = [];
+    for (let r = 0; r < n; r++) rotated.push(new Array(n).fill(0));
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        rotated[c][n - 1 - r] = cells[r][c];
+      }
+    }
+
+    // تلاش برای چرخش با جابه‌جایی (Wall Kick)
+    const kicks = [0, -1, 1, -2, 2];
+    for (const k of kicks) {
+      if (!collides(rotated, current.x + k, current.y)) {
+        current.cells = rotated;
+        current.x += k;
+        return;
+      }
+    }
+    // اگر هیچ‌کدام ممکن نبود، چرخش انجام نمی‌شود
+  }
+
+  // ==================== حرکت و قفل ====================
+  function move(dx, dy) {
+    if (!current || !running || paused || gameOver) return false;
+    if (!collides(current.cells, current.x + dx, current.y + dy)) {
+      current.x += dx;
+      current.y += dy;
+      return true;
+    }
+    return false;
+  }
+
+  function lockPiece() {
+    for (let r = 0; r < current.cells.length; r++) {
+      for (let c = 0; c < current.cells[r].length; c++) {
+        if (current.cells[r][c]) {
+          const x = current.x + c;
+          const y = current.y + r;
+          if (y >= 0) board[y][x] = current.color;
+        }
+      }
+    }
+    clearLines();
+    spawnPiece();
+  }
+
+  function clearLines() {
+    let cleared = 0;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      if (board[r].every(cell => cell !== null)) {
+        board.splice(r, 1);
+        board.unshift(new Array(COLS).fill(null));
+        cleared++;
+        r++; // دوباره همان ردیف را بررسی کن
+      }
+    }
+    if (cleared > 0) {
+      // امتیازدهی: 1→100, 2→300, 3→500, 4→800 (ضربدر سطح)
+      const points = [0, 100, 300, 500, 800][cleared] * level;
+      score += points;
+      lines += cleared;
+      scoreEl.textContent = score;
+      linesEl.textContent = lines;
+
+      // افزایش سطح هر ۱۰ خط
+      const newLevel = Math.floor(lines / 10) + 1;
+      if (newLevel !== level) {
+        level = newLevel;
+        levelEl.textContent = level;
+        dropInterval = Math.max(80, 800 - (level - 1) * 70);
+      }
+      if (score > best) {
+        best = score;
+        bestEl.textContent = best;
+        localStorage.setItem("tetrisBest", best);
+      }
+    }
+  }
+
+  function hardDrop() {
+    if (!current || !running || paused || gameOver) return;
+    let dropped = 0;
+    while (!collides(current.cells, current.x, current.y + 1)) {
+      current.y++;
+      dropped++;
+    }
+    score += dropped * 2;
+    scoreEl.textContent = score;
+    lockPiece();
+  }
+
+  // ==================== تولید قطعه ====================
+  function spawnPiece() {
+    if (!nextType) nextType = randomType();
+    current = createPiece(nextType);
+    nextType = randomType();
+    drawNext();
+
+    // بررسی Game Over
+    if (collides(current.cells, current.x, current.y)) {
+      endGame();
+    }
+  }
+
+  // ==================== رسم ====================
+  function drawCell(c, x, y, color, size) {
+    c.fillStyle = color;
+    c.fillRect(x, y, size, size);
+    // برجسته‌سازی
+    c.fillStyle = "rgba(255,255,255,0.3)";
+    c.fillRect(x, y, size, size * 0.15);
+    c.fillRect(x, y, size * 0.15, size);
+    // سایه
+    c.fillStyle = "rgba(0,0,0,0.3)";
+    c.fillRect(x, y + size * 0.85, size, size * 0.15);
+    c.fillRect(x + size * 0.85, y, size * 0.15, size);
+    // حاشیه
+    c.strokeStyle = "rgba(0,0,0,0.5)";
+    c.lineWidth = 1;
+    c.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+  }
+
+  function draw() {
+    // پس‌زمینه
+    ctx.fillStyle = "#0e0e18";
+    ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
+
+    // شبکه
+    ctx.strokeStyle = "rgba(255,255,255,0.04)";
+    ctx.lineWidth = 1;
+    for (let c = 1; c < COLS; c++) {
+      ctx.beginPath();
+      ctx.moveTo(c * CELL, 0);
+      ctx.lineTo(c * CELL, ROWS * CELL);
+      ctx.stroke();
+    }
+    for (let r = 1; r < ROWS; r++) {
+      ctx.beginPath();
+      ctx.moveTo(0, r * CELL);
+      ctx.lineTo(COLS * CELL, r * CELL);
+      ctx.stroke();
+    }
+
+    // سلول‌های ثابت
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (board[r][c]) {
+          drawCell(ctx, c * CELL, r * CELL, board[r][c], CELL);
+        }
+      }
+    }
+
+    // قطعه فعلی
+    if (current) {
+      // Ghost Piece (سایه محل فرود)
+      let ghostY = current.y;
+      while (!collides(current.cells, current.x, ghostY + 1)) ghostY++;
+      for (let r = 0; r < current.cells.length; r++) {
+        for (let c = 0; c < current.cells[r].length; c++) {
+          if (current.cells[r][c]) {
+            ctx.fillStyle = "rgba(255,255,255,0.07)";
+            ctx.fillRect((current.x + c) * CELL, (ghostY + r) * CELL, CELL, CELL);
+          }
+        }
+      }
+      // قطعه اصلی
+      for (let r = 0; r < current.cells.length; r++) {
+        for (let c = 0; c < current.cells[r].length; c++) {
+          if (current.cells[r][c]) {
+            drawCell(ctx, (current.x + c) * CELL, (current.y + r) * CELL, current.color, CELL);
+          }
+        }
+      }
+    }
+
+    // پیام توقف
+    if (paused && running && !gameOver) {
+      ctx.fillStyle = "rgba(0,0,0,0.75)";
+      ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "bold 26px Tahoma, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("⏸ توقف", (COLS * CELL) / 2, (ROWS * CELL) / 2 - 10);
+      ctx.fillStyle = "#fff";
+      ctx.font = "14px Tahoma, sans-serif";
+      ctx.fillText("برای ادامه P بزنید", (COLS * CELL) / 2, (ROWS * CELL) / 2 + 25);
+    }
+  }
+
+  function drawNext() {
+    const size = 80;
+    nextCtx.fillStyle = "#0e0e18";
+    nextCtx.fillRect(0, 0, size, size);
+    if (!nextType) return;
+
+    const shape = SHAPES[nextType];
+    const cells = shape.cells;
+
+    // محاسبه ابعاد واقعی قطعه
+    let minR = 99, maxR = -1, minC = 99, maxC = -1;
+    for (let r = 0; r < cells.length; r++) {
+      for (let c = 0; c < cells[r].length; c++) {
+        if (cells[r][c]) {
+          minR = Math.min(minR, r); maxR = Math.max(maxR, r);
+          minC = Math.min(minC, c); maxC = Math.max(maxC, c);
+        }
+      }
+    }
+    const w = maxC - minC + 1;
+    const h = maxR - minR + 1;
+    const cellSize = Math.min(Math.floor((size - 24) / w), Math.floor((size - 24) / h), 18);
+    const offX = (size - w * cellSize) / 2;
+    const offY = (size - h * cellSize) / 2;
+
+    for (let r = minR; r <= maxR; r++) {
+      for (let c = minC; c <= maxC; c++) {
+        if (cells[r][c]) {
+          drawCell(nextCtx, offX + (c - minC) * cellSize, offY + (r - minR) * cellSize, shape.color, cellSize);
+        }
+      }
+    }
+  }
+
+  // ==================== تنظیم ابعاد ====================
+  function resize() {
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    const reserved = 210;
+    const maxByHeight = Math.floor((vh - reserved) / ROWS);
+    const maxByWidth = Math.floor((vw * 0.65) / COLS);
+    CELL = Math.max(14, Math.min(maxByHeight, maxByWidth, 34));
+
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = COLS * CELL * dpr;
+    canvas.height = ROWS * CELL * dpr;
+    canvas.style.width = COLS * CELL + "px";
+    canvas.style.height = ROWS * CELL + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    nextCanvas.width = 80 * dpr;
+    nextCanvas.height = 80 * dpr;
+    nextCanvas.style.width = "80px";
+    nextCanvas.style.height = "80px";
+    nextCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    draw();
+    drawNext();
+  }
+
+  // ==================== حلقه بازی ====================
+  function loop(time) {
+    if (!lastTime) lastTime = time;
+    const dt = time - lastTime;
+    lastTime = time;
+
+    if (running && !paused && !gameOver) {
+      dropTimer += dt;
+      if (dropTimer >= dropInterval) {
+        dropTimer = 0;
+        if (!move(0, 1)) {
+          lockPiece();
+        }
+      }
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // ==================== شروع و پایان ====================
+  function startGame() {
+    initBoard();
+    score = 0; level = 1; lines = 0;
+    dropInterval = 800;
+    dropTimer = 0;
+    lastTime = 0;
+    scoreEl.textContent = "0";
+    linesEl.textContent = "0";
+    levelEl.textContent = "1";
+    nextType = randomType();
+    current = null;
+    gameOver = false;
+    paused = false;
+    running = true;
+    overlay.classList.add("hidden");
+    btnPause.textContent = "⏸ توقف";
+    spawnPiece();
+    draw();
+  }
+
+  function endGame() {
+    gameOver = true;
+    running = false;
+    if (score > best) {
+      best = score;
+      bestEl.textContent = best;
+      localStorage.setItem("tetrisBest", best);
+    }
+    setTimeout(() => {
+      if (!gameOver) return;
+      draw();
+      ctx.fillStyle = "rgba(0,0,0,0.85)";
+      ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "bold 26px Tahoma, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("بازی تمام شد!", (COLS * CELL) / 2, (ROWS * CELL) / 2 - 30);
+      ctx.fillStyle = "#fff";
+      ctx.font = "18px Tahoma, sans-serif";
+      ctx.fillText("امتیاز: " + score, (COLS * CELL) / 2, (ROWS * CELL) / 2 + 10);
+      ctx.fillStyle = "rgba(255,255,255,0.7)";
+      ctx.font = "14px Tahoma, sans-serif";
+      ctx.fillText("برای شروع مجدد کلیک/تپ کنید", (COLS * CELL) / 2, (ROWS * CELL) / 2 + 45);
+      overlay.classList.remove("hidden");
+    }, 80);
+  }
+
+  function togglePause() {
+    if (!running || gameOver) return;
+    paused = !paused;
+    btnPause.textContent = paused ? "▶ ادامه" : "⏸ توقف";
+  }
+
+  // ==================== ورودی کیبورد ====================
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (!running || gameOver)) {
+      e.preventDefault();
+      startGame();
+      return;
+    }
+    if (e.key === "r" || e.key === "R") {
+      e.preventDefault();
+      startGame();
+      return;
+    }
+    if (!running || gameOver) return;
+
+    switch (e.key) {
+      case "ArrowLeft":  e.preventDefault(); move(-1, 0); break;
+      case "ArrowRight": e.preventDefault(); move(1, 0); break;
+      case "ArrowDown":  e.preventDefault(); move(0, 1); break;
+      case "ArrowUp":    e.preventDefault(); rotate(); break;
+      case " ":          e.preventDefault(); hardDrop(); break;
+      case "p": case "P": e.preventDefault(); togglePause(); break;
+    }
+  });
+
+  // ==================== دکمه‌های لمسی ====================
+  function bind(id, fn) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("click", (e) => { e.preventDefault(); fn(); });
+    el.addEventListener("touchstart", (e) => { e.preventDefault(); fn(); }, { passive: false });
+  }
+  bind("btnLeft",   () => move(-1, 0));
+  bind("btnRight",  () => move(1, 0));
+  bind("btnRotate", rotate);
+  bind("btnDown",   () => move(0, 1));
+  bind("btnDrop",   hardDrop);
+  bind("btnPause",  togglePause);
+  bind("btnRestart", startGame);
+
+  // ==================== شروع ====================
+  startBtn.addEventListener("click", startGame);
+  canvas.addEventListener("click", () => {
+    if (gameOver || !running) startGame();
+  });
+
+  window.addEventListener("resize", resize);
+
+  // راه‌اندازی اولیه (ترتیب مهم است!)
+  initBoard();
+  resize();
+  drawNext();
+  requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
